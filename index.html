@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AYUSH404 — THE LINE | Living Network</title>
+  <meta name="description" content="AYUSH404 — THE LINE. A vintage telegraph exchange 404 experience. Enter an unregistered URL to intercept the last transmission.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=IBM+Plex+Mono:wght@400;600;700&family=Special+Elite&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main class="home-shell">
+    <header class="exchange-topbar">
+      <div class="brand-block">
+        <span class="brass-plaque">AYUSH404</span>
+        <span class="status-pill">
+          <span class="lamp lamp--green" aria-hidden="true"></span>
+          LIVING NETWORK // HTTP 200
+        </span>
+      </div>
+      <div style="font-size: 0.78rem; color: var(--text-muted);">
+        CENTRAL EXCHANGE ONLINE
+      </div>
+    </header>
+
+    <section class="home-hero">
+      <span class="brass-plaque">HAUNTED — THE LAST TRANSMISSION</span>
+      <h1 class="home-title">THE LINE</h1>
+      <p style="color: var(--text-muted); max-width: 68ch; margin: 0 0 14px;">
+        Decades ago, at exactly <strong>03:17</strong>, the regional telegraph relay network went silent.
+        All twelve registered stations disconnected—except one relay that kept transmitting to addresses that no longer existed.
+      </p>
+      <p style="color: var(--text-main); max-width: 68ch; margin: 0 0 18px;">
+        You are currently on the <strong>Living Network</strong> (<code>/</code>, HTTP 200).
+        The actual experience of <strong>THE LINE</strong> is triggered only when you request an <em>unregistered destination</em>—a genuine HTTP 404 route.
+      </p>
+
+      <div id="recovery-badge" class="feedback-banner feedback-banner--success" hidden style="margin-bottom: 18px;">
+        <span>&#9679;</span>
+        <div>
+          <strong>LINE RESTORED:</strong> You returned from the abandoned exchange.
+          <span id="recovery-summary"></span>
+        </div>
+      </div>
+
+      <form id="route-launcher-form" class="route-launcher">
+        <label for="missing-path-input" class="sr-only">Enter an unregistered URL path to visit</label>
+        <input
+          id="missing-path-input"
+          class="route-input"
+          type="text"
+          value="/station/forgotten-relay"
+          placeholder="/anything/that/does/not/exist"
+          autocomplete="off"
+        >
+        <button type="submit" class="btn btn--brass">Dial Unregistered Route (404)</button>
+      </form>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;">
+        <a href="/station/forgotten-relay" class="btn btn--dark btn--sm">/station/forgotten-relay</a>
+        <a href="/messages/0317" class="btn btn--dark btn--sm">/messages/0317</a>
+        <a href="/anything/that/does/not/exist" class="btn btn--dark btn--sm">/anything/that/does/not/exist</a>
+      </div>
+    </section>
+
+    <section class="home-cards">
+      <article class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Genuine HTTP 404</h2>
+        </div>
+        <div class="panel-body" style="font-size: 0.85rem; color: var(--text-muted);">
+          Every nonexistent URL serves the complete 9-stage interactive telegraph exchange directly with a real HTTP 404 document status—no redirects, no fake overlays.
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Nine Relay Stages</h2>
+        </div>
+        <div class="panel-body" style="font-size: 0.85rem; color: var(--text-muted);">
+          Engage the receiver, inspect dead relays, examine archival ledgers, decode Morse, patch copper wires, tune analog frequencies, and answer the final switchboard.
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Seven Hidden Signals</h2>
+        </div>
+        <div class="panel-body" style="font-size: 0.85rem; color: var(--text-muted);">
+          Curious visitors who inspect the stopped clock, tap secret sequences into the brass telegraph key, or wait in the quiet exchange will uncover deeper secrets.
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script src="/home.js"></script>
+</body>
+</html>

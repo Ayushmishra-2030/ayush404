@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>404 // THE LINE — Central Exchange Intercept</title>
+  <meta name="description" content="Unregistered destination intercepted by THE LINE abandoned telegraph exchange.">
+  <meta name="robots" content="noindex">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=IBM+Plex+Mono:wght@400;600;700&family=Special+Elite&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#stage-viewport">Skip to exchange workbench</a>
+
+  <!-- OPENING SEQUENCE OVERLAY -->
+  <div id="opening-overlay" class="opening-overlay" role="dialog" aria-modal="true" aria-labelledby="opening-title">
+    <div class="opening-console">
+      <div class="opening-header">
+        <span id="opening-title" class="brass-plaque">
+          <span class="lamp lamp--red lamp--pulse" aria-hidden="true"></span>
+          THE LINE // CENTRAL EXCHANGE
+        </span>
+        <button id="skip-opening-btn" type="button" class="btn btn--ghost btn--sm">Skip Sequence</button>
+      </div>
+
+      <div id="opening-log" class="opening-log" aria-live="polite"></div>
+
+      <div id="opening-url-box" class="opening-url-box" hidden>
+        <span class="opening-url-label">Unregistered Destination Detected</span>
+        <span id="opening-url-value" class="opening-url-value"></span>
+      </div>
+
+      <div class="opening-actions">
+        <span style="font-size: 0.76rem; color: var(--text-muted);">HTTP 404 // SIGNAL INTERCEPTED AT 03:17</span>
+        <button id="enter-exchange-btn" type="button" class="btn btn--brass" hidden>Enter Exchange</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN EXCHANGE CONSOLE -->
+  <div class="exchange-shell">
+    <header class="exchange-topbar">
+      <div class="brand-block">
+        <span class="brass-plaque">AYUSH404</span>
+        <h1 class="brand-title">THE LINE // CENTRAL EXCHANGE</h1>
+        <span id="network-status-pill" class="status-pill">
+          <span id="network-status-lamp" class="lamp lamp--red lamp--pulse" aria-hidden="true"></span>
+          <span id="network-status-text">DISCONNECTED</span>
+        </span>
+      </div>
+
+      <div class="topbar-controls">
+        <button id="audio-toggle-btn" type="button" class="btn btn--dark btn--sm" aria-pressed="false">
+          Audio: Off
+        </button>
+        <button id="reset-progress-btn" type="button" class="btn btn--ghost btn--sm">
+          Reset Board
+        </button>
+      </div>
+    </header>
+
+    <div class="route-intercept-bar" role="status">
+      <div>
+        <span style="color: var(--text-muted);">UNREGISTERED DESTINATION:</span>
+        <strong id="intercepted-path">/unknown</strong>
+      </div>
+      <div style="color: var(--text-muted);">
+        REGISTERED STATIONS: <strong style="color: var(--brass-bright);">12</strong>
+        &nbsp;|&nbsp;
+        DISCOVERIES: <strong id="easter-count" style="color: var(--signal-green-bright);">0 / 7</strong>
+      </div>
+    </div>
+
+    <nav aria-label="Recovery stages">
+      <div id="stage-rack" class="stage-rack"></div>
+    </nav>
+
+    <div class="exchange-grid">
+      <!-- LEFT: MAIN WORKBENCH -->
+      <main id="stage-viewport" class="panel" tabindex="-1">
+        <div class="panel-head">
+          <h2 id="workbench-title" class="panel-title">Stage 1 — The Incoming Signal</h2>
+          <span id="workbench-progress" class="status-pill">STAGE 1 / 9</span>
+        </div>
+        <div id="stage-content" class="panel-body"></div>
+      </main>
+
+      <!-- RIGHT: PERSISTENT TELEMETRY & TOOLS -->
+      <aside class="sidebar-stack" aria-label="Exchange telemetry and instruments">
+        <!-- CLOCK & CARRIER -->
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Exchange Telemetry</h2>
+            <span id="carrier-pill" class="status-pill">
+              <span id="carrier-lamp" class="lamp" aria-hidden="true"></span>
+              <span id="carrier-text">CARRIER DEAD</span>
+            </span>
+          </div>
+          <div class="panel-body">
+            <div class="clock-and-status">
+              <button id="clock-inspect-btn" type="button" class="clock-btn" aria-label="Inspect stopped exchange clock at 03:17">
+                <svg width="84" height="84" viewBox="0 0 100 100" aria-hidden="true">
+                  <circle cx="50" cy="50" r="46" fill="#0d0e0d" stroke="#8f6d2e" stroke-width="4" />
+                  <circle cx="50" cy="50" r="40" fill="none" stroke="#39342a" stroke-width="1" />
+                  <text x="50" y="21" text-anchor="middle" fill="#b8924a" font-size="9" font-family="monospace">XII</text>
+                  <text x="80" y="53" text-anchor="middle" fill="#b8924a" font-size="9" font-family="monospace">III</text>
+                  <text x="50" y="84" text-anchor="middle" fill="#b8924a" font-size="9" font-family="monospace">VI</text>
+                  <text x="20" y="53" text-anchor="middle" fill="#b8924a" font-size="9" font-family="monospace">IX</text>
+                  <!-- Hour hand at 03:17 -->
+                  <line id="clock-hour" x1="50" y1="50" x2="72" y2="54" stroke="#d7b46a" stroke-width="3.5" stroke-linecap="round" />
+                  <!-- Minute hand at 17 -->
+                  <line id="clock-minute" x1="50" y1="50" x2="77" y2="63" stroke="#e6dcc4" stroke-width="2" stroke-linecap="round" />
+                  <circle cx="50" cy="50" r="3.5" fill="#b5322a" />
+                </svg>
+              </button>
+              <div style="font-size: 0.78rem;">
+                <div>CLOCK: <strong id="clock-digital" style="color: var(--emergency-red-bright);">03:17</strong> <span id="clock-state-note" style="color: var(--text-muted);">(STOPPED)</span></div>
+                <div>EXCHANGE: <strong style="color: var(--brass-bright);">CENTRAL-00</strong></div>
+                <div>LOGGED EVIDENCE: <strong id="evidence-count" style="color: var(--signal-green-bright);">0 / 3</strong></div>
+                <div style="color: var(--text-muted); margin-top: 4px;">Click clock face to inspect</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAPER MESSAGE TAPE -->
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Paper Tape Strip</h2>
+            <button id="inspect-tape-btn" type="button" class="btn btn--ghost btn--sm">Trace Origin</button>
+          </div>
+          <div class="panel-body">
+            <div id="paper-tape-tray" class="paper-tape-tray" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <!-- PERSISTENT TELEGRAPH KEY -->
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Telegraph Key</h2>
+            <span id="key-buffer-display" style="font-size: 0.75rem; color: var(--brass-bright);">READY</span>
+          </div>
+          <div class="panel-body">
+            <div class="telegraph-key-pad">
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <button id="key-dot-btn" type="button" class="telegraph-key-btn">DOT (.)</button>
+                <button id="key-dash-btn" type="button" class="telegraph-key-btn">DASH (-)</button>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <span style="font-size: 0.72rem; color: var(--text-muted);">Try tapping <code style="color: var(--brass);">... --- ...</code></span>
+                <button id="key-clear-btn" type="button" class="btn btn--ghost btn--sm">Clear</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- HINT DRAWER -->
+        <section class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Operator Manual</h2>
+            <button id="hint-toggle-btn" type="button" class="btn btn--dark btn--sm">Request Hint</button>
+          </div>
+          <div id="hint-body" class="panel-body" hidden>
+            <div id="hint-text" class="hint-box"></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

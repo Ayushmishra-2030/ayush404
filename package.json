@@ -1,0 +1,10 @@
+{
+  "name": "ayush404",
+  "version": "1.0.0",
+  "description": "AYUSH404 — THE LINE: An immersive interactive 404 telegraph exchange experience.",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/dev-server.js",
+    "test:http": "node scripts/verify-http.js"
+  }
+}
