@@ -36,8 +36,8 @@
       id: 5,
       short: 'WIRES',
       title: 'Stage 5 — Reconnect the Wires',
-      brief: 'Patch the four copper relay lines across the board. Select a source terminal on the left, then select its matching destination on the right.',
-      hint: 'Match logical pairs: CENTRAL -> KESTREL, CARRIER -> 0317, GROUND -> RELAY-13, and RETURN -> LIVE.'
+      brief: 'THE RELAY IS STILL ALIVE. BUT THE CIRCUIT HAS BEEN DISTURBED. Rotate the copper switchboard tiles to route power from SOURCE to KESTREL.',
+      hint: 'Click or tap tiles to rotate them 90 degrees. Build a continuous green energized path from SOURCE (top-left) to KESTREL (bottom-right), or use the Hint button.'
     },
     {
       id: 6,
@@ -142,12 +142,88 @@
     { char: 'N', code: '-.' }
   ];
 
-  const PATCH_PAIRS = {
-    CENTRAL: 'KESTREL',
-    CARRIER: '0317',
-    GROUND: 'RELAY-13',
-    RETURN: 'LIVE'
+  const WIRE_PORT_BASES = {
+    source: [false, true, false, false],
+    dest: [true, false, false, false],
+    straight: [true, false, true, false],
+    corner: [true, true, false, false],
+    tee: [true, true, true, false],
+    cross: [true, true, true, true]
   };
+
+  function createInitialWireGrid() {
+    // 4x4 industrial switchboard; (0,0) is SOURCE, (3,3) is KESTREL DEST
+    return [
+      { r: 0, c: 0, type: 'source', rot: 0, fixed: true, label: 'SRC', sol: 0 },
+      { r: 0, c: 1, type: 'corner', rot: 0, fixed: false, sol: 2 },
+      { r: 0, c: 2, type: 'tee', rot: 1, fixed: false },
+      { r: 0, c: 3, type: 'corner', rot: 3, fixed: false },
+
+      { r: 1, c: 0, type: 'corner', rot: 1, fixed: false },
+      { r: 1, c: 1, type: 'tee', rot: 2, fixed: false, sol: 0 },
+      { r: 1, c: 2, type: 'straight', rot: 0, fixed: false, sol: 1 },
+      { r: 1, c: 3, type: 'corner', rot: 1, fixed: false, sol: 2 },
+
+      { r: 2, c: 0, type: 'straight', rot: 1, fixed: false },
+      { r: 2, c: 1, type: 'corner', rot: 0, fixed: false },
+      { r: 2, c: 2, type: 'cross', rot: 0, fixed: false },
+      { r: 2, c: 3, type: 'tee', rot: 0, fixed: false, sol: 2 },
+
+      { r: 3, c: 0, type: 'corner', rot: 2, fixed: false },
+      { r: 3, c: 1, type: 'straight', rot: 0, fixed: false },
+      { r: 3, c: 2, type: 'tee', rot: 3, fixed: false },
+      { r: 3, c: 3, type: 'dest', rot: 0, fixed: true, label: 'KST', sol: 0 }
+    ];
+  }
+
+  function getTilePorts(tile) {
+    const base = WIRE_PORT_BASES[tile.type];
+    const r = ((tile.rot % 4) + 4) % 4;
+    // Rotate clockwise by r steps: [N, E, S, W]
+    return [
+      base[(4 - r) % 4],
+      base[(5 - r) % 4],
+      base[(6 - r) % 4],
+      base[(7 - r) % 4]
+    ];
+  }
+
+  function evaluateWireConnectivity(grid) {
+    const energized = new Set();
+    const queue = [0];
+    energized.add(0);
+
+    while (queue.length > 0) {
+      const idx = queue.shift();
+      const tile = grid[idx];
+      const ports = getTilePorts(tile);
+      const neighbors = [
+        { dr: -1, dc: 0, port: 0, opp: 2 }, // N
+        { dr: 0, dc: 1, port: 1, opp: 3 },  // E
+        { dr: 1, dc: 0, port: 2, opp: 0 },  // S
+        { dr: 0, dc: -1, port: 3, opp: 1 }  // W
+      ];
+
+      neighbors.forEach((n) => {
+        if (!ports[n.port]) return;
+        const nr = tile.r + n.dr;
+        const nc = tile.c + n.dc;
+        if (nr < 0 || nr > 3 || nc < 0 || nc > 3) return;
+        const nIdx = nr * 4 + nc;
+        if (energized.has(nIdx)) return;
+        const nPorts = getTilePorts(grid[nIdx]);
+        if (nPorts[n.opp]) {
+          energized.add(nIdx);
+          queue.push(nIdx);
+        }
+      });
+    }
+
+    return {
+      energized,
+      isComplete: energized.has(15)
+    };
+  }
 
   // Safe requested path extraction
   const requestedPath = (() => {
@@ -158,6 +234,7 @@
   // Default state
   const defaultState = () => ({
     seenOpening: false,
+    audioPref: false,
     currentStage: 1,
     completedStages: [],
     easterEggs: [],
@@ -171,11 +248,25 @@
     s3UvOn: false,
     s3Selected: null,
     s4Index: 0,
-    s5SelectedSource: null,
-    s5Connections: {},
+    s5Grid: createInitialWireGrid(),
+    s5HintIndex: null,
     s6Freq: 284.0,
     s7Slots: { station: false, phrase: false, freq: false },
-    s8Sequence: []
+    s8Sequence: [],
+    // Central Exchange Chat
+    chatMinimized: false,
+    chatStoryStep: 0,
+    chatWhoCount: 0,
+    chatAnyoneCount: 0,
+    chatSeq: [],
+    chatHistory: [
+      {
+        sender: 'exchange',
+        meta: '03:17 // CENTRAL-00',
+        text: 'CHANNEL OPEN. UNREGISTERED DESTINATION DETECTED. SELECT A TRANSMISSION BELOW.',
+        eerie: false
+      }
+    ]
   });
 
   function loadState() {
@@ -183,7 +274,14 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
       const parsed = JSON.parse(raw);
-      return { ...defaultState(), ...parsed };
+      const merged = { ...defaultState(), ...parsed };
+      if (!Array.isArray(merged.s5Grid) || merged.s5Grid.length !== 16) {
+        merged.s5Grid = createInitialWireGrid();
+      }
+      if (!Array.isArray(merged.chatHistory) || merged.chatHistory.length === 0) {
+        merged.chatHistory = defaultState().chatHistory;
+      }
+      return merged;
     } catch {
       return defaultState();
     }
@@ -195,6 +293,8 @@
   let idleTimer = null;
   let scopeAnimId = null;
   let keyBuffer = '';
+  let tunerNodes = null;
+  let chatTypeTimer = null;
 
   function saveState() {
     try {
@@ -204,31 +304,196 @@
     }
   }
 
-  // Optional Web Audio API synthesizer (no autoplay, user-initiated only)
-  function playTone(freq = 620, duration = 0.08, type = 'sine', gainVal = 0.06) {
-    if (!audioEnabled) return;
+  function ensureAudioCtx() {
+    if (!audioEnabled) return null;
     try {
       if (!audioCtx) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return;
+        if (!Ctx) return null;
         audioCtx = new Ctx();
       }
       if (audioCtx.state === 'suspended') {
         audioCtx.resume();
       }
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+      return audioCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  // Optional Web Audio API synthesizer (no autoplay, user-initiated only)
+  function playTone(freq = 620, duration = 0.08, type = 'sine', gainVal = 0.055, delaySec = 0) {
+    const ctx = ensureAudioCtx();
+    if (!ctx) return;
+    try {
+      const start = ctx.currentTime + delaySec;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
       osc.type = type;
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(gainVal, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
       osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + duration);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + duration + 0.02);
     } catch {
       // Audio unavailable
     }
+  }
+
+  function setSignalCue(text, mode = 'normal') {
+    if (!el.audioSignalBanner) return;
+    el.audioSignalBanner.textContent = text;
+    el.audioSignalBanner.classList.remove('is-locked', 'is-warn');
+    if (mode === 'locked') el.audioSignalBanner.classList.add('is-locked');
+    if (mode === 'warn') el.audioSignalBanner.classList.add('is-warn');
+  }
+
+  function playGuidancePattern(kind) {
+    if (kind === 'inspect') {
+      setSignalCue('SIGNAL: INSPECT THE RELAY');
+      playTone(660, 0.06, 'sine', 0.045, 0);
+      playTone(660, 0.06, 'sine', 0.045, 0.11);
+      playTone(660, 0.06, 'sine', 0.045, 0.22);
+    } else if (kind === 'approach') {
+      setSignalCue('SIGNAL: APPROACHING CARRIER');
+      playTone(440, 0.07, 'sine', 0.045, 0);
+      playTone(520, 0.07, 'sine', 0.045, 0.09);
+      playTone(600, 0.09, 'sine', 0.045, 0.18);
+    } else if (kind === 'locked') {
+      setSignalCue('SIGNAL: CARRIER LOCKED', 'locked');
+      playTone(528, 0.14, 'sine', 0.055, 0);
+      playTone(792, 0.22, 'sine', 0.05, 0.12);
+    } else if (kind === 'confirm') {
+      setSignalCue('SIGNAL: CONNECTION CONFIRMED', 'locked');
+      playTone(520, 0.08, 'triangle', 0.05, 0);
+      playTone(660, 0.08, 'triangle', 0.05, 0.1);
+      playTone(880, 0.16, 'triangle', 0.055, 0.2);
+    } else if (kind === 'fault') {
+      setSignalCue('SIGNAL: CIRCUIT FAULT', 'warn');
+      playTone(210, 0.12, 'sawtooth', 0.045, 0);
+      playTone(175, 0.14, 'sawtooth', 0.045, 0.15);
+    }
+  }
+
+  // Continuous Real-Time Stage 6 Frequency Tuner Audio Engine
+  function computeSignalStability(freq) {
+    const dist = Math.abs(freq - 317.4);
+    const stability = Math.max(0, Math.min(1, 1 - dist / 22));
+    return { dist, stability, locked: dist <= 0.6 };
+  }
+
+  function stopTunerAudio() {
+    if (!tunerNodes) return;
+    try {
+      const ctx = audioCtx;
+      if (ctx && tunerNodes.masterGain) {
+        tunerNodes.masterGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.04);
+      }
+      const nodesToStop = tunerNodes;
+      tunerNodes = null;
+      setTimeout(() => {
+        try {
+          nodesToStop.carrierOsc.stop();
+          nodesToStop.lfoOsc.stop();
+          nodesToStop.noiseSource.stop();
+          nodesToStop.masterGain.disconnect();
+        } catch {
+          // Already stopped
+        }
+      }, 160);
+    } catch {
+      tunerNodes = null;
+    }
+  }
+
+  function startTunerAudio() {
+    if (!audioEnabled || state.currentStage !== 6 || tunerNodes) return;
+    const ctx = ensureAudioCtx();
+    if (!ctx) return;
+
+    try {
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      masterGain.connect(ctx.destination);
+
+      // Carrier oscillator (comfortable audible pitch ~528 Hz)
+      const carrierOsc = ctx.createOscillator();
+      carrierOsc.type = 'sine';
+      carrierOsc.frequency.setValueAtTime(528, ctx.currentTime);
+
+      const carrierGain = ctx.createGain();
+      carrierGain.gain.setValueAtTime(0.03, ctx.currentTime);
+      carrierOsc.connect(carrierGain);
+      carrierGain.connect(masterGain);
+
+      // LFO for unstable signal dropouts / warble
+      const lfoOsc = ctx.createOscillator();
+      lfoOsc.type = 'triangle';
+      lfoOsc.frequency.setValueAtTime(6.5, ctx.currentTime);
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.setValueAtTime(0.03, ctx.currentTime);
+      lfoOsc.connect(lfoGain);
+      lfoGain.connect(carrierGain.gain);
+
+      // Filtered white noise for static & crackling
+      const bufferSize = ctx.sampleRate * 2;
+      const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        const crackle = Math.random() > 0.992 ? (Math.random() * 2 - 1) * 1.4 : 0;
+        output[i] = (Math.random() * 2 - 1) * 0.45 + crackle;
+      }
+      const noiseSource = ctx.createBufferSource();
+      noiseSource.buffer = noiseBuffer;
+      noiseSource.loop = true;
+
+      const noiseFilter = ctx.createBiquadFilter();
+      noiseFilter.type = 'bandpass';
+      noiseFilter.frequency.setValueAtTime(1250, ctx.currentTime);
+      noiseFilter.Q.setValueAtTime(1.4, ctx.currentTime);
+
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(0.05, ctx.currentTime);
+
+      noiseSource.connect(noiseFilter);
+      noiseFilter.connect(noiseGain);
+      noiseGain.connect(masterGain);
+
+      carrierOsc.start();
+      lfoOsc.start();
+      noiseSource.start();
+
+      masterGain.gain.setTargetAtTime(0.75, ctx.currentTime, 0.08);
+      tunerNodes = { masterGain, carrierOsc, carrierGain, lfoOsc, lfoGain, noiseFilter, noiseGain, noiseSource };
+      updateTunerAudio(state.s6Freq);
+    } catch {
+      tunerNodes = null;
+    }
+  }
+
+  function updateTunerAudio(freq) {
+    if (!tunerNodes || !audioCtx || !audioEnabled) return;
+    const { dist, stability, locked } = computeSignalStability(freq);
+    const now = audioCtx.currentTime;
+    const tau = 0.06;
+
+    // Audible carrier pitch shifts gently as you tune; locks cleanly to 528 Hz
+    const pitchOffset = locked ? 0 : (freq - 317.4) * 3.5;
+    tunerNodes.carrierOsc.frequency.setTargetAtTime(528 + pitchOffset, now, tau);
+
+    // Carrier volume grows clearer as stability rises
+    const cGain = locked ? 0.068 : 0.022 + stability * 0.04;
+    tunerNodes.carrierGain.gain.setTargetAtTime(cGain, now, tau);
+
+    // LFO warble & noise fade smoothly to zero at lock
+    const instability = locked ? 0 : Math.max(0, 1 - stability);
+    tunerNodes.lfoOsc.frequency.setTargetAtTime(3 + instability * 9, now, tau);
+    tunerNodes.lfoGain.gain.setTargetAtTime(instability * 0.028, now, tau);
+    tunerNodes.noiseGain.gain.setTargetAtTime(instability * 0.065, now, tau);
+    tunerNodes.noiseFilter.frequency.setTargetAtTime(800 + stability * 1200, now, tau);
   }
 
   function addTape(text, eerie = false) {
@@ -312,7 +577,12 @@
     keyBufferDisplay: document.getElementById('key-buffer-display'),
     hintToggleBtn: document.getElementById('hint-toggle-btn'),
     hintBody: document.getElementById('hint-body'),
-    hintText: document.getElementById('hint-text')
+    hintText: document.getElementById('hint-text'),
+    audioSignalBanner: document.getElementById('audio-signal-banner'),
+    chatPanel: document.getElementById('exchange-chat-panel'),
+    chatToggleBtn: document.getElementById('chat-toggle-btn'),
+    chatBody: document.getElementById('chat-body'),
+    chatLog: document.getElementById('chat-log')
   };
 
   // =========================================================================
@@ -459,10 +729,22 @@
       cancelAnimationFrame(scopeAnimId);
       scopeAnimId = null;
     }
+    if (state.currentStage !== 6) {
+      stopTunerAudio();
+    }
 
     const stageObj = STAGES.find((s) => s.id === state.currentStage) || STAGES[0];
     el.workbenchTitle.textContent = stageObj.title;
     el.workbenchProgress.textContent = `STAGE ${stageObj.id} / 9`;
+
+    if (stageObj.id === 2 || stageObj.id === 3) {
+      playGuidancePattern('inspect');
+    } else if (stageObj.id === 6) {
+      setSignalCue('SIGNAL: TUNE CARRIER');
+      if (audioEnabled) startTunerAudio();
+    } else {
+      setSignalCue(`SIGNAL: STAGE 0${stageObj.id} ACTIVE`);
+    }
 
     const container = el.stageContent;
     container.innerHTML = `
@@ -817,107 +1099,138 @@
     });
   }
 
-  // STAGE 5: RECONNECT THE WIRES
+  // STAGE 5: RECONNECT THE WIRES (4x4 INDUSTRIAL ROTATING GRID)
+  function wireSvgPath(type) {
+    switch (type) {
+      case 'source':
+        return '<circle cx="50" cy="50" r="14" fill="#b8924a" /><path class="wire-path-base" d="M50 50 L100 50" /><path class="wire-path-live" d="M50 50 L100 50" />';
+      case 'dest':
+        return '<path class="wire-path-base" d="M50 0 L50 50" /><path class="wire-path-live" d="M50 0 L50 50" /><circle cx="50" cy="50" r="14" fill="#b5322a" stroke="#d7b46a" stroke-width="3" />';
+      case 'straight':
+        return '<path class="wire-path-base" d="M50 0 L50 100" /><path class="wire-path-live" d="M50 0 L50 100" />';
+      case 'corner':
+        return '<path class="wire-path-base" d="M50 0 L50 50 L100 50" /><path class="wire-path-live" d="M50 0 L50 50 L100 50" />';
+      case 'tee':
+        return '<path class="wire-path-base" d="M50 0 L50 100 M50 50 L100 50" /><path class="wire-path-live" d="M50 0 L50 100 M50 50 L100 50" />';
+      case 'cross':
+        return '<path class="wire-path-base" d="M50 0 L50 100 M0 50 L100 50" /><path class="wire-path-live" d="M50 0 L50 100 M0 50 L100 50" />';
+      default:
+        return '';
+    }
+  }
+
   function renderStage5(body) {
-    const sources = ['CENTRAL', 'CARRIER', 'GROUND', 'RETURN'];
-    const targets = ['0317', 'LIVE', 'KESTREL', 'RELAY-13'];
-    const connectedCount = Object.keys(state.s5Connections).length;
-    const allConnected = connectedCount === 4;
+    const { energized, isComplete } = evaluateWireConnectivity(state.s5Grid);
+    const done = state.completedStages.includes(5);
 
     body.innerHTML = `
-      <div class="patchbay-board">
-        <div class="patchbay-columns">
-          <div class="patch-col" aria-label="Source terminals">
-            <div style="font-size:0.72rem; color:var(--text-muted);">SOURCE TERMINALS</div>
-            ${sources.map((src) => {
-              const isConn = Boolean(state.s5Connections[src]);
-              const isSel = state.s5SelectedSource === src;
-              return `
-                <button type="button" class="patch-jack ${isSel ? 'is-selected' : ''} ${isConn ? 'is-connected' : ''}" data-src="${src}" ${isConn ? 'disabled' : ''}>
-                  <span>${src}</span>
-                  <span class="jack-socket" aria-hidden="true"></span>
-                </button>
-              `;
-            }).join('')}
-          </div>
-
-          <div class="patch-col" aria-label="Destination terminals">
-            <div style="font-size:0.72rem; color:var(--text-muted);">DESTINATION TERMINALS</div>
-            ${targets.map((dst) => {
-              const isConn = Object.values(state.s5Connections).includes(dst);
-              return `
-                <button type="button" class="patch-jack ${isConn ? 'is-connected' : ''}" data-dst="${dst}" ${isConn ? 'disabled' : ''}>
-                  <span class="jack-socket" aria-hidden="true"></span>
-                  <span>${dst}</span>
-                </button>
-              `;
-            }).join('')}
-          </div>
+      <div class="wire-grid-shell">
+        <div class="wire-grid" role="grid" aria-label="4 by 4 telegraph relay switchboard">
+          ${state.s5Grid.map((tile, idx) => {
+            const isLit = energized.has(idx);
+            const isHinted = state.s5HintIndex === idx;
+            const deg = tile.rot * 90;
+            return `
+              <button
+                type="button"
+                class="wire-tile ${isLit ? 'is-energized' : ''} ${isHinted ? 'is-hinted' : ''} ${tile.fixed ? 'is-endpoint' : ''}"
+                data-tile-idx="${idx}"
+                aria-label="Row ${tile.r + 1} Col ${tile.c + 1} ${tile.type} tile${tile.fixed ? ' fixed' : `, rotated ${deg} degrees`}"
+                ${tile.fixed ? 'disabled' : ''}
+              >
+                <svg class="wire-svg" viewBox="0 0 100 100" style="transform: rotate(${deg}deg);" aria-hidden="true">
+                  ${wireSvgPath(tile.type)}
+                </svg>
+                ${tile.label ? `<span class="wire-tile-badge">${tile.label}</span>` : ''}
+              </button>
+            `;
+          }).join('')}
         </div>
 
-        <div class="patch-wires-list">
-          ${Object.entries(state.s5Connections).map(([s, d]) => `<span class="wire-tag">${s} &harr; ${d}</span>`).join('')}
+        <div class="wire-toolbar">
+          <div style="display:flex; gap:8px;">
+            <button id="s5-reset-btn" type="button" class="btn btn--dark btn--sm">Reset Board</button>
+            <button id="s5-hint-btn" type="button" class="btn btn--dark btn--sm">Hint</button>
+          </div>
+          <span style="font-size:0.76rem; color:var(--text-muted);">Energized tiles: ${energized.size} / 16</span>
         </div>
       </div>
 
-      <div id="s5-feedback"></div>
+      <div id="s5-feedback">
+        ${isComplete
+          ? `<div class="feedback-banner feedback-banner--success"><span>&#9679;</span><span><strong>CONNECTION RESTORED. KESTREL POST IS RESPONDING.</strong></span></div>`
+          : `<div class="feedback-banner feedback-banner--info"><span>~</span><span>Route a continuous live path from <strong>SRC</strong> (top-left) to <strong>KST</strong> (bottom-right).</span></div>`}
+      </div>
 
       <div class="stage-footer-nav">
-        <span style="font-size:0.78rem; color:var(--text-muted);">Connected: ${connectedCount} / 4 circuits</span>
-        <button id="s5-next-btn" type="button" class="btn btn--brass" ${!allConnected ? 'disabled' : ''}>Proceed to Stage 6</button>
+        <span style="font-size:0.78rem; color:var(--text-muted);">${isComplete ? 'Circuit continuous.' : 'Circuit open — rotate tiles to connect.'}</span>
+        <button id="s5-next-btn" type="button" class="btn btn--brass" ${!isComplete && !done ? 'disabled' : ''}>Proceed to Stage 6</button>
       </div>
     `;
 
-    body.querySelectorAll('[data-src]').forEach((btn) => {
+    body.querySelectorAll('[data-tile-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.s5SelectedSource = btn.getAttribute('data-src');
+        const idx = Number(btn.getAttribute('data-tile-idx'));
+        const tile = state.s5Grid[idx];
+        if (!tile || tile.fixed) return;
+        tile.rot = (tile.rot + 1) % 4;
+        state.s5HintIndex = null;
         saveState();
-        playTone(500, 0.05);
+        playTone(460 + (tile.rot * 35), 0.055, 'triangle', 0.045);
+
+        const result = evaluateWireConnectivity(state.s5Grid);
+        if (result.isComplete && !state.completedStages.includes(5)) {
+          addTape('CONNECTION RESTORED. KESTREL POST IS RESPONDING.');
+          playGuidancePattern('confirm');
+          state.completedStages.push(5);
+          saveState();
+          renderHeaderTelemetry();
+          renderStageRack();
+        }
         renderStage();
       });
     });
 
-    body.querySelectorAll('[data-dst]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const dst = btn.getAttribute('data-dst');
-        const src = state.s5SelectedSource;
-        const fb = document.getElementById('s5-feedback');
-        if (!src) {
-          fb.innerHTML = `<div class="feedback-banner feedback-banner--info"><span>i</span><span>Select a Source Terminal on the left first.</span></div>`;
-          return;
-        }
-        if (PATCH_PAIRS[src] === dst) {
-          state.s5Connections[src] = dst;
-          state.s5SelectedSource = null;
-          saveState();
-          playTone(720, 0.1);
-          if (Object.keys(state.s5Connections).length === 4) {
-            addTape('ALL 4 COPPER RELAY LINES PATCHED');
-            completeStage(5);
-          } else {
-            renderStage();
-          }
-        } else {
-          state.s5SelectedSource = null;
-          saveState();
-          playTone(190, 0.16, 'sawtooth', 0.06);
-          renderStage();
-          const newFb = document.getElementById('s5-feedback');
-          newFb.innerHTML = `<div class="feedback-banner feedback-banner--error"><span>!</span><span>Arc fault: ${src} cannot route to ${dst}.</span></div>`;
-        }
+    document.getElementById('s5-reset-btn').addEventListener('click', () => {
+      state.s5Grid = createInitialWireGrid();
+      state.s5HintIndex = null;
+      saveState();
+      playGuidancePattern('fault');
+      renderStage();
+    });
+
+    document.getElementById('s5-hint-btn').addEventListener('click', () => {
+      const targetIdx = state.s5Grid.findIndex((t) => {
+        if (t.sol === undefined || t.fixed) return false;
+        if (t.type === 'straight') return (t.rot % 2) !== (t.sol % 2);
+        return (t.rot % 4) !== (t.sol % 4);
       });
+
+      const fb = document.getElementById('s5-feedback');
+      if (targetIdx === -1) {
+        fb.innerHTML = `<div class="feedback-banner feedback-banner--success"><span>&#9679;</span><span>All primary path tiles are already aligned!</span></div>`;
+        return;
+      }
+      state.s5HintIndex = targetIdx;
+      saveState();
+      playGuidancePattern('inspect');
+      renderStage();
+      const t = state.s5Grid[targetIdx];
+      document.getElementById('s5-feedback').innerHTML = `<div class="feedback-banner feedback-banner--info"><span>i</span><span>Hint: Inspect the highlighted tile at <strong>Row ${t.r + 1}, Column ${t.c + 1}</strong>.</span></div>`;
     });
 
     document.getElementById('s5-next-btn').addEventListener('click', () => {
-      completeStage(5);
+      if (evaluateWireConnectivity(state.s5Grid).isComplete) {
+        completeStage(5);
+      }
     });
   }
 
   // STAGE 6: THE FREQUENCY ROOM
   function renderStage6(body) {
     const TARGET_FREQ = 317.4;
-    const TOLERANCE = 0.6;
-    const inLockRange = () => Math.abs(state.s6Freq - TARGET_FREQ) <= TOLERANCE;
+    let wasLocked = computeSignalStability(state.s6Freq).locked;
+    let wasApproaching = computeSignalStability(state.s6Freq).stability > 0.72;
 
     body.innerHTML = `
       <div class="freq-room-grid">
@@ -936,16 +1249,16 @@
 
         <div>
           <canvas id="scope-canvas" class="scope-canvas" width="480" height="160" aria-label="Oscilloscope signal waveform"></canvas>
-          <div id="s6-status" class="feedback-banner ${inLockRange() ? 'feedback-banner--success' : 'feedback-banner--info'}">
-            <span>${inLockRange() ? '&#9679;' : '~'}</span>
-            <span id="s6-status-text">${inLockRange() ? 'HARMONIC CARRIER LOCKED AT 317.4 kHz' : 'Heavy static. Sweep between 280.0 and 350.0 kHz for the 03:17 harmonic.'}</span>
+          <div id="s6-status" class="feedback-banner ${wasLocked ? 'feedback-banner--success' : 'feedback-banner--info'}">
+            <span>${wasLocked ? '&#9679;' : '~'}</span>
+            <span id="s6-status-text">${wasLocked ? 'SIGNAL LOCKED — 317.4 kHz CARRIER STABLE' : 'Heavy static. Sweep between 280.0 and 350.0 kHz for the 03:17 harmonic.'}</span>
           </div>
         </div>
       </div>
 
       <div class="stage-footer-nav">
         <span style="font-size:0.78rem; color:var(--text-muted);">Drag dial, use +/- buttons, or press Left/Right arrow keys.</span>
-        <button id="s6-lock-btn" type="button" class="btn btn--brass" ${!inLockRange() ? 'disabled' : ''}>Lock Frequency</button>
+        <button id="s6-lock-btn" type="button" class="btn btn--brass" ${!wasLocked ? 'disabled' : ''}>Lock Frequency</button>
       </div>
     `;
 
@@ -958,6 +1271,10 @@
     const canvas = document.getElementById('scope-canvas');
     const ctx = canvas.getContext('2d');
 
+    if (audioEnabled) {
+      startTunerAudio();
+    }
+
     function updateFreq(newVal) {
       state.s6Freq = Math.max(280.0, Math.min(350.0, Math.round(newVal * 10) / 10));
       saveState();
@@ -966,12 +1283,26 @@
       readout.textContent = `${state.s6Freq.toFixed(1)} kHz`;
       dial.setAttribute('aria-valuenow', state.s6Freq.toFixed(1));
 
-      const locked = inLockRange();
+      const { stability, locked } = computeSignalStability(state.s6Freq);
+      updateTunerAudio(state.s6Freq);
+
+      if (locked && !wasLocked) {
+        playGuidancePattern('locked');
+      } else if (!locked && stability > 0.72 && !wasApproaching) {
+        playGuidancePattern('approach');
+      } else if (!locked && wasLocked) {
+        setSignalCue('SIGNAL: CARRIER UNSTABLE', 'warn');
+      }
+      wasLocked = locked;
+      wasApproaching = stability > 0.72;
+
       lockBtn.disabled = !locked;
       statusBox.className = `feedback-banner ${locked ? 'feedback-banner--success' : 'feedback-banner--info'}`;
       statusText.textContent = locked
-        ? 'HARMONIC CARRIER LOCKED AT 317.4 kHz'
-        : 'Heavy static. Sweep between 280.0 and 350.0 kHz for the 03:17 harmonic.';
+        ? 'SIGNAL LOCKED — 317.4 kHz CARRIER STABLE'
+        : stability > 0.72
+          ? 'Interference clearing... fine-tune toward 317.4 kHz.'
+          : 'Heavy static. Sweep between 280.0 and 350.0 kHz for the 03:17 harmonic.';
     }
 
     updateFreq(state.s6Freq);
@@ -1007,12 +1338,10 @@
 
     let phase = 0;
     function drawScope() {
-      const dist = Math.abs(state.s6Freq - TARGET_FREQ);
-      const clarity = Math.max(0, 1 - dist / 18);
+      const { stability, locked } = computeSignalStability(state.s6Freq);
       ctx.fillStyle = '#070d09';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Grid
       ctx.strokeStyle = '#132418';
       ctx.lineWidth = 1;
       for (let x = 0; x < canvas.width; x += 40) {
@@ -1022,24 +1351,27 @@
         ctx.stroke();
       }
 
-      ctx.strokeStyle = clarity > 0.94 ? '#78d196' : '#b8924a';
+      ctx.strokeStyle = locked ? '#78d196' : '#b8924a';
       ctx.lineWidth = 2;
       ctx.beginPath();
       for (let x = 0; x < canvas.width; x++) {
-        const noise = (1 - clarity) * (Math.sin(x * 0.7 + phase * 3) * 26 + (Math.random() - 0.5) * 24);
-        const wave = Math.sin(x * 0.045 + phase) * (20 + clarity * 36);
+        const instability = locked ? 0 : 1 - stability;
+        const noise = instability * (Math.sin(x * 0.7 + phase * 3.2) * 24 + (Math.random() - 0.5) * 22);
+        const wave = Math.sin(x * 0.045 + phase) * (18 + stability * 36);
         const y = canvas.height / 2 + wave + noise;
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
-      phase += 0.08;
+      phase += locked ? 0.06 : 0.09;
       scopeAnimId = requestAnimationFrame(drawScope);
     }
     drawScope();
 
     lockBtn.addEventListener('click', () => {
+      stopTunerAudio();
       addTape('CARRIER TUNED TO 317.4 kHz');
+      playGuidancePattern('confirm');
       completeStage(6);
     });
   }
@@ -1225,12 +1557,193 @@
 
   el.audioToggleBtn.addEventListener('click', () => {
     audioEnabled = !audioEnabled;
-    el.audioToggleBtn.textContent = audioEnabled ? 'Audio: On' : 'Audio: Off';
+    state.audioPref = audioEnabled;
+    saveState();
+    el.audioToggleBtn.textContent = audioEnabled ? 'Sound: On' : 'Sound: Off';
     el.audioToggleBtn.setAttribute('aria-pressed', String(audioEnabled));
     if (audioEnabled) {
       playTone(580, 0.08);
       unlockEasterEgg('audio_engaged', 'ANALOG SYNTHESIZER ENGAGED');
+      if (state.currentStage === 6) startTunerAudio();
+    } else {
+      stopTunerAudio();
+      if (audioCtx && audioCtx.state === 'running') {
+        audioCtx.suspend().catch(() => {});
+      }
+      setSignalCue('SIGNAL: SOUND MUTED');
     }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopTunerAudio();
+      if (audioCtx && audioCtx.state === 'running') {
+        audioCtx.suspend().catch(() => {});
+      }
+    } else if (audioEnabled && state.currentStage === 6) {
+      startTunerAudio();
+    }
+  });
+
+  // =========================================================================
+  // CENTRAL EXCHANGE — INTERACTIVE SYSTEM CHAT
+  // =========================================================================
+  function renderChat() {
+    if (!el.chatLog || !el.chatBody || !el.chatToggleBtn) return;
+    el.chatBody.hidden = Boolean(state.chatMinimized);
+    el.chatToggleBtn.textContent = state.chatMinimized ? 'Open Channel' : 'Minimize';
+    el.chatToggleBtn.setAttribute('aria-expanded', String(!state.chatMinimized));
+
+    el.chatLog.innerHTML = '';
+    state.chatHistory.forEach((msg) => {
+      const wrap = document.createElement('div');
+      wrap.className = `chat-msg chat-msg--${msg.sender} ${msg.eerie ? 'chat-msg--eerie' : ''}`;
+      const meta = document.createElement('div');
+      meta.className = 'chat-msg-meta';
+      meta.textContent = msg.meta;
+      const body = document.createElement('div');
+      body.className = 'chat-msg-body';
+      body.textContent = msg.text;
+      wrap.appendChild(meta);
+      wrap.appendChild(body);
+      el.chatLog.appendChild(wrap);
+    });
+    el.chatLog.scrollTop = el.chatLog.scrollHeight;
+  }
+
+  function appendChatMessage(sender, meta, text, eerie = false, animate = false) {
+    const entry = { sender, meta, text: animate ? '' : text, eerie };
+    state.chatHistory.push(entry);
+    if (state.chatHistory.length > 18) {
+      state.chatHistory = state.chatHistory.slice(-18);
+    }
+    saveState();
+    renderChat();
+
+    if (animate) {
+      if (chatTypeTimer) clearInterval(chatTypeTimer);
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) {
+        entry.text = text;
+        saveState();
+        renderChat();
+        return;
+      }
+      let i = 0;
+      chatTypeTimer = setInterval(() => {
+        i += 2;
+        entry.text = text.slice(0, i);
+        renderChat();
+        if (i >= text.length) {
+          clearInterval(chatTypeTimer);
+          chatTypeTimer = null;
+          saveState();
+        }
+      }, 18);
+    }
+  }
+
+  function buildExchangeReply(kind) {
+    const wiresDone = state.completedStages.includes(5);
+    const freqDone = state.completedStages.includes(6);
+    const allDone = state.completedStages.includes(9);
+    const stageObj = STAGES.find((s) => s.id === state.currentStage) || STAGES[0];
+
+    // Track hidden 3-button sequence: who -> anyone -> scan
+    state.chatSeq = [...(state.chatSeq || []), kind].slice(-3);
+    if (state.chatSeq.join(',') === 'who,anyone,scan') {
+      state.chatSeq = [];
+      return {
+        text: `CLARA, IF THAT IS YOU, DO NOT TOUCH BREAKER 04. WE ALREADY TRIED TO CLOSE ${requestedPath}.`,
+        eerie: true
+      };
+    }
+
+    if (kind === 'who') {
+      state.chatWhoCount = (state.chatWhoCount || 0) + 1;
+      if (state.chatWhoCount === 1) {
+        return { text: 'CENTRAL EXCHANGE AUTOMATED ROUTER // NODE 00. THIS ROOM WAS SEALED DECADES AGO.', eerie: false };
+      }
+      if (state.chatWhoCount === 2) {
+        return { text: 'YOU ARE NOT THE FIRST PERSON TO OPEN THIS CHANNEL. THE LAST OPERATOR NEVER SIGNED OFF.', eerie: true };
+      }
+      return { text: 'STOP ASKING FOR A NAME. WATCH THE PAPER TAPE. SOMEONE IS STILL KEYING FROM KESTREL POST.', eerie: true };
+    }
+
+    if (kind === 'story') {
+      const fragments = [
+        'THE LINE CONNECTED TWELVE REGIONAL STATIONS. ON NOVEMBER 14 AT 03:17, EVERY MAIN BREAKER DROPPED AT ONCE.',
+        'OFFICIAL RECORDS CLAIM THE EXCHANGE WAS DECOMMISSIONED. YET STN-09 KESTREL POST KEPT TRANSMITTING TO UNREGISTERED ADDRESSES.',
+        'OPERATOR #04 CLARA VANCE REMAINED AT THE BOARD ALONE. HER FINAL LOG WAS REDACTED BEFORE THE DOORS WERE SEALED.'
+      ];
+      const msg = fragments[state.chatStoryStep % fragments.length];
+      state.chatStoryStep = (state.chatStoryStep + 1) % fragments.length;
+      return { text: msg, eerie: false };
+    }
+
+    if (kind === 'hint') {
+      return { text: `STAGE 0${stageObj.id} GUIDANCE: ${stageObj.hint.toUpperCase()}`, eerie: false };
+    }
+
+    if (kind === 'scan') {
+      if (allDone) {
+        return { text: 'SCAN COMPLETE: ALL 12 STATIONS ONLINE. CARRIER STABLE. RETURN TO THE LIVING NETWORK.', eerie: false };
+      }
+      const wireStatus = wiresDone ? 'COPPER SWITCHBOARD CONTINUOUS' : 'SWITCHBOARD CIRCUIT OPEN';
+      const freqStatus = freqDone ? '317.4 kHz CARRIER LOCKED' : `CARRIER UNSTABLE (${state.s6Freq.toFixed(1)} kHz)`;
+      return {
+        text: `SCAN: ${state.completedStages.length}/9 STAGES RESTORED // ${wireStatus} // ${freqStatus}.`,
+        eerie: !wiresDone
+      };
+    }
+
+    if (kind === 'repeat') {
+      const latest = state.tapeLog[0] ? state.tapeLog[0].text : `INTERCEPT: ${requestedPath}`;
+      return { text: `REPEATING LAST TAPE: "${latest}"`, eerie: false };
+    }
+
+    if (kind === 'anyone') {
+      state.chatAnyoneCount = (state.chatAnyoneCount || 0) + 1;
+      if (freqDone) {
+        return { text: 'YES. THE CARRIER IS CLEAR NOW. WE CAN HEAR YOU ON THE OTHER SIDE OF THE BOARD.', eerie: true };
+      }
+      if (state.chatAnyoneCount % 2 === 0) {
+        return { text: `...WAIT. KEYBOARD INPUT DETECTED FROM UNLISTED RELAY-13. THEY ARE LOOKING AT ${requestedPath}.`, eerie: true };
+      }
+      return { text: 'ONLY STATIC... AND A FAINT HEARTBEAT ON 317.4 kHz.', eerie: true };
+    }
+
+    return { text: 'CHANNEL STANDBY.', eerie: false };
+  }
+
+  if (el.chatToggleBtn) {
+    el.chatToggleBtn.addEventListener('click', () => {
+      state.chatMinimized = !state.chatMinimized;
+      saveState();
+      renderChat();
+    });
+  }
+
+  document.querySelectorAll('.chat-prompt-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const kind = btn.getAttribute('data-chat');
+      if (kind === 'leave') {
+        appendChatMessage('user', 'VISITOR // LOCAL', 'LEAVE THE CHANNEL', false, false);
+        appendChatMessage('exchange', '03:17 // CENTRAL-00', 'CHANNEL MINIMIZED. THE LINE REMAINS OPEN.', false, false);
+        setTimeout(() => {
+          state.chatMinimized = true;
+          saveState();
+          renderChat();
+        }, 420);
+        return;
+      }
+
+      const label = btn.textContent.trim().toUpperCase();
+      appendChatMessage('user', 'VISITOR // LOCAL', label, false, false);
+      const reply = buildExchangeReply(kind);
+      playTone(reply.eerie ? 390 : 540, 0.07, 'sine', 0.04);
+      appendChatMessage('exchange', '03:17 // CENTRAL-00', reply.text, reply.eerie, true);
+    });
   });
 
   el.hintToggleBtn.addEventListener('click', () => {
@@ -1240,6 +1753,7 @@
   });
 
   el.resetProgressBtn.addEventListener('click', () => {
+    stopTunerAudio();
     state = defaultState();
     state.seenOpening = true;
     saveState();
@@ -1254,6 +1768,7 @@
     renderHeaderTelemetry();
     renderStageRack();
     renderTape();
+    renderChat();
     renderHint();
     renderStage();
   }

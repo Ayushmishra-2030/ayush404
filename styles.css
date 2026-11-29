@@ -1389,3 +1389,187 @@ body::after {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   SIGNAL CUE PILL (AUDIO GUIDANCE VISUAL EQUIVALENT)
+   ========================================================================== */
+
+.signal-cue-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  padding: 3px 9px;
+  background: #141814;
+  border: 1px solid var(--brass-dark);
+  color: var(--brass-bright);
+}
+
+.signal-cue-pill.is-locked {
+  border-color: var(--signal-green);
+  color: var(--signal-green-bright);
+}
+
+.signal-cue-pill.is-warn {
+  border-color: var(--emergency-red);
+  color: #f0a8a3;
+}
+
+/* ==========================================================================
+   STAGE 5: 4x4 INDUSTRIAL WIRE-ROUTING GRID
+   ========================================================================== */
+
+.wire-grid-shell {
+  background: #0d0f0d;
+  border: 1px solid var(--brass-dark);
+  box-shadow: var(--shadow-inset);
+  padding: 14px;
+}
+
+.wire-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 390px;
+  margin: 0 auto;
+}
+
+.wire-tile {
+  aspect-ratio: 1 / 1;
+  background: linear-gradient(145deg, #212521, #141714);
+  border: 1px solid #353b35;
+  border-radius: 4px;
+  padding: 4px;
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: border-color 0.18s ease, box-shadow 0.2s ease;
+}
+
+.wire-tile:hover {
+  border-color: var(--brass);
+}
+
+.wire-tile.is-energized {
+  border-color: var(--signal-green);
+  box-shadow: 0 0 12px rgba(78, 163, 107, 0.24), inset 0 0 8px rgba(78, 163, 107, 0.14);
+}
+
+.wire-tile.is-hinted {
+  border-color: var(--brass-bright);
+  box-shadow: 0 0 14px rgba(215, 180, 106, 0.45);
+}
+
+.wire-tile.is-endpoint {
+  border-color: var(--brass);
+}
+
+.wire-svg {
+  width: 100%;
+  height: 100%;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wire-path-base {
+  stroke: #4d3927;
+  stroke-width: 11;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.wire-path-live {
+  stroke: #b86339;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  transition: stroke 0.2s ease;
+}
+
+.wire-tile.is-energized .wire-path-live {
+  stroke: #78d196;
+}
+
+.wire-tile-badge {
+  position: absolute;
+  bottom: 3px;
+  right: 4px;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--brass-bright);
+  background: rgba(10, 12, 10, 0.85);
+  padding: 1px 4px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.wire-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* ==========================================================================
+   CENTRAL EXCHANGE — INTERACTIVE SYSTEM CHAT
+   ========================================================================== */
+
+.chat-log {
+  background: #0b0d0b;
+  border: 1px solid var(--border-panel);
+  box-shadow: var(--shadow-inset);
+  padding: 10px;
+  height: 190px;
+  overflow-y: auto;
+  margin-bottom: 10px;
+  font-size: 0.77rem;
+  line-height: 1.5;
+}
+
+.chat-msg {
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed #222622;
+}
+
+.chat-msg:last-child {
+  border-bottom: 0;
+  margin-bottom: 0;
+}
+
+.chat-msg-meta {
+  font-size: 0.68rem;
+  color: var(--brass);
+  letter-spacing: 0.06em;
+  margin-bottom: 2px;
+}
+
+.chat-msg--user .chat-msg-meta {
+  color: var(--signal-green-bright);
+}
+
+.chat-msg--eerie .chat-msg-body {
+  color: #e89c97;
+}
+
+.chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chat-prompt-btn {
+  flex: 1 1 calc(50% - 6px);
+  font-size: 0.68rem;
+  padding: 6px 8px;
+  min-height: 36px;
+  text-align: center;
+}
