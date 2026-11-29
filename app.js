@@ -269,22 +269,18 @@
     ]
   });
 
-  function loadState() {
+  function clearPersistedGameplay() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defaultState();
-      const parsed = JSON.parse(raw);
-      const merged = { ...defaultState(), ...parsed };
-      if (!Array.isArray(merged.s5Grid) || merged.s5Grid.length !== 16) {
-        merged.s5Grid = createInitialWireGrid();
-      }
-      if (!Array.isArray(merged.chatHistory) || merged.chatHistory.length === 0) {
-        merged.chatHistory = defaultState().chatHistory;
-      }
-      return merged;
+      localStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem(STORAGE_KEY);
     } catch {
-      return defaultState();
+      // Storage unavailable; ignore gracefully
     }
+  }
+
+  function loadState() {
+    clearPersistedGameplay();
+    return defaultState();
   }
 
   let state = loadState();
@@ -297,11 +293,7 @@
   let chatTypeTimer = null;
 
   function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore storage errors gracefully
-    }
+    // Gameplay progress is intentionally session-in-memory only so every new 404 visit starts from zero.
   }
 
   function ensureAudioCtx() {
@@ -1520,7 +1512,7 @@
         <p style="margin:0 0 20px; font-size:0.82rem; color:var(--text-muted);">
           Final tape note: <em>"THANK YOU FOR ANSWERING. THE LINE REMAINS OPEN."</em>
         </p>
-        <a href="/" class="btn btn--green">Return to the Living Network</a>
+        <a href="/?restored=1&eggs=${state.easterEggs.length}" class="btn btn--green">Return to the Living Network</a>
       </div>
     `;
     document.getElementById('s9-path').textContent = requestedPath;
@@ -1752,12 +1744,37 @@
     el.hintToggleBtn.textContent = isHidden ? 'Hide Hint' : 'Request Hint';
   });
 
-  el.resetProgressBtn.addEventListener('click', () => {
+  function resetExperienceToZero(includeOpening = true) {
     stopTunerAudio();
+    if (chatTypeTimer) {
+      clearInterval(chatTypeTimer);
+      chatTypeTimer = null;
+    }
+    clearPersistedGameplay();
     state = defaultState();
-    state.seenOpening = true;
-    saveState();
+    state.seenOpening = !includeOpening;
+    keyBuffer = '';
+    if (el.keyBufferDisplay) el.keyBufferDisplay.textContent = 'READY';
+    if (el.hintBody) el.hintBody.hidden = true;
+    if (el.hintToggleBtn) el.hintToggleBtn.textContent = 'Request Hint';
+    if (includeOpening) {
+      el.openingOverlay.classList.remove('is-hidden');
+      el.openingUrlBox.hidden = true;
+      el.enterExchangeBtn.hidden = true;
+      runOpeningSequence();
+    }
     renderAll();
+    resetIdleTimer();
+  }
+
+  el.resetProgressBtn.addEventListener('click', () => {
+    resetExperienceToZero(false);
+  });
+
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) {
+      resetExperienceToZero(true);
+    }
   });
 
   ['click', 'keydown', 'pointerdown'].forEach((evt) => {

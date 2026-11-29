@@ -7,17 +7,14 @@
   const summary = document.getElementById('recovery-summary');
 
   try {
-    const raw = localStorage.getItem('ayush404_the_line_v1');
-    if (raw) {
-      const state = JSON.parse(raw);
-      if (state && state.completedStages && state.completedStages.includes(9)) {
-        const eggs = Array.isArray(state.easterEggs) ? state.easterEggs.length : 0;
-        summary.textContent = `Discoveries logged: ${eggs} / 7.`;
-        badge.hidden = false;
-      }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('restored') === '1') {
+      const eggs = params.get('eggs') || '0';
+      summary.textContent = `Discoveries logged: ${eggs} / 7.`;
+      badge.hidden = false;
     }
   } catch {
-    // Storage unavailable; ignore gracefully
+    // Ignore URL parsing issues
   }
 
   if (form && input) {
@@ -55,15 +52,15 @@
   let glitchTicks = 0;
 
   function makeStream(x, startRandomY) {
-    const fontSize = Math.random() < 0.22 ? 15 : Math.random() < 0.5 ? 13 : 11;
+    const fontSize = Math.random() < 0.25 ? 16 : Math.random() < 0.55 ? 14 : 12;
     return {
       x,
-      y: startRandomY ? Math.random() * height : -Math.random() * 260,
+      y: startRandomY ? Math.random() * height : -Math.random() * 240,
       fontSize,
-      speed: 0.45 + Math.random() * 1.15,
+      speed: 0.55 + Math.random() * 1.15,
       boost: 0,
-      isAmber: Math.random() < 0.16,
-      alpha: 0.28 + Math.random() * 0.42,
+      isAmber: Math.random() < 0.18,
+      alpha: 0.52 + Math.random() * 0.42,
       token: null,
       tokenIdx: 0
     };
@@ -146,18 +143,18 @@
     lastFrameTime = timestamp;
 
     // Subtle fading trail
-    ctx.fillStyle = 'rgba(9, 10, 9, 0.11)';
+    ctx.fillStyle = 'rgba(9, 10, 9, 0.08)';
     ctx.fillRect(0, 0, width, height);
     ctx.textBaseline = 'top';
 
     // Rare subtle transmission interference line
-    if (glitchTicks <= 0 && Math.random() < 0.008) {
+    if (glitchTicks <= 0 && Math.random() < 0.01) {
       glitchTicks = 3;
     }
     if (glitchTicks > 0) {
       glitchTicks -= 1;
       const gy = Math.random() * height;
-      ctx.fillStyle = 'rgba(201, 140, 56, 0.06)';
+      ctx.fillStyle = 'rgba(201, 140, 56, 0.10)';
       ctx.fillRect(0, gy, width, 2);
     }
 
@@ -165,26 +162,26 @@
       const s = streams[i];
 
       // Occasional brief acceleration
-      if (s.boost <= 0 && Math.random() < 0.003) {
+      if (s.boost <= 0 && Math.random() < 0.004) {
         s.boost = 18;
       }
-      const step = (s.speed + (s.boost > 0 ? 1.15 : 0)) * s.fontSize * 0.58;
+      const step = (s.speed + (s.boost > 0 ? 1.15 : 0)) * s.fontSize * 0.62;
       if (s.boost > 0) s.boost -= 1;
 
       // Occasional character flicker/dropout
-      if (Math.random() > 0.07) {
+      if (Math.random() > 0.06) {
         const ch = nextChar(s);
-        const isBrightHead = Math.random() < 0.14;
-        ctx.font = `${s.fontSize}px "IBM Plex Mono", monospace`;
+        const isBrightHead = Math.random() < 0.18;
+        ctx.font = `600 ${s.fontSize}px "IBM Plex Mono", monospace`;
 
         if (isBrightHead) {
           ctx.fillStyle = s.isAmber
-            ? `rgba(215, 180, 106, ${Math.min(0.85, s.alpha + 0.25)})`
-            : `rgba(120, 209, 150, ${Math.min(0.85, s.alpha + 0.25)})`;
+            ? `rgba(240, 204, 122, ${Math.min(0.95, s.alpha + 0.2)})`
+            : `rgba(154, 240, 182, ${Math.min(0.95, s.alpha + 0.2)})`;
         } else {
           ctx.fillStyle = s.isAmber
-            ? `rgba(184, 146, 74, ${s.alpha * 0.65})`
-            : `rgba(78, 163, 107, ${s.alpha * 0.72})`;
+            ? `rgba(201, 140, 56, ${s.alpha * 0.85})`
+            : `rgba(78, 163, 107, ${s.alpha * 0.9})`;
         }
 
         ctx.fillText(ch, s.x, s.y);

@@ -1593,7 +1593,7 @@ body::after {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 50% 35%, rgba(9, 10, 9, 0.42) 0%, rgba(9, 10, 9, 0.78) 100%);
+  background: radial-gradient(circle at 50% 35%, rgba(9, 10, 9, 0.08) 0%, rgba(9, 10, 9, 0.35) 100%);
 }
 
 .home-shell {
