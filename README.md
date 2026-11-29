@@ -60,7 +60,7 @@ npm run test:http
 ## Links
 
 - **GitHub Repository:** https://github.com/Ayushmishra-2030/ayush404
-- **Live Deployment:** _Pending deployment_
+- **Live Deployment:** https://ayush404-seven.vercel.app
 
 ## Third-Party Credits & Licences
 
